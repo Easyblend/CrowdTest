@@ -38,7 +38,24 @@ export default function LoginPage() {
       setSubmitting(false)
       return      
     } else {
-      router.push('/dashboard')
+      try {
+        const profileResponse = await fetch('/api/me', {
+          credentials: 'include',
+          cache: 'no-store',
+        })
+
+        if (!profileResponse.ok) {
+          throw new Error('Failed to sync user account')
+        }
+
+        router.push('/dashboard')
+      } catch (syncError) {
+        setErrorMsg('Could not prepare your account. Please try again.')
+        Sentry.captureException(syncError, {
+          tags: { feature: "login_with_email" },
+          extra: { step: "syncUserAccount" }
+        })
+      }
     }
 
     setSubmitting(false)
