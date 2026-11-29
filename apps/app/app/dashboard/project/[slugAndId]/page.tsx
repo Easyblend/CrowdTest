@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { ArrowLeft, ExternalLink, AlertCircle, Trash } from 'lucide-react';
+import { ArrowLeft, ExternalLink, AlertCircle, Trash, ShieldCheck, ScanLine } from 'lucide-react';
 import BugReportModal from '@/component/BugReportModal';
 import BugCard from '@/component/BugCard';
 import { Screenshot } from '@prisma/client';
@@ -32,11 +32,66 @@ interface Project {
     description?: string;
     createdAt: string;
     bugs: Bug[];
+    scans: Scan[];
+}
+
+interface AutomatedFinding {
+    id: string;
+    category: string;
+    severity: string;
+    confidence: string;
+    url: string;
+    description: string;
+    request: string | null;
+    statusCode: number | null;
+    error: string | null;
+    stack: string | null;
+    createdAt: string;
+}
+
+interface Scan {
+    id: string;
+    status: 'QUEUED' | 'RUNNING' | 'COMPLETED' | 'FAILED';
+    pagesScanned: number;
+    findingsCount: number;
+    createdAt: string;
+    startedAt: string | null;
+    completedAt: string | null;
+    error: string | null;
+    findings: AutomatedFinding[];
 }
 
 interface User {
     id: string;
     role: 'DEV' | 'TESTER' | 'ADMIN';
+}
+
+function findingSeverityClasses(severity: string) {
+    switch (severity.toLowerCase()) {
+        case 'critical':
+            return 'bg-red-600 text-white';
+        case 'high':
+            return 'bg-red-100 text-red-700 ring-1 ring-red-200';
+        case 'medium':
+            return 'bg-amber-100 text-amber-700 ring-1 ring-amber-200';
+        case 'low':
+            return 'bg-blue-100 text-blue-700 ring-1 ring-blue-200';
+        default:
+            return 'bg-slate-100 text-slate-700 ring-1 ring-slate-200';
+    }
+}
+
+function scanStatusClasses(status: Scan['status']) {
+    switch (status) {
+        case 'COMPLETED':
+            return 'bg-emerald-100 text-emerald-700';
+        case 'RUNNING':
+            return 'bg-blue-100 text-blue-700';
+        case 'QUEUED':
+            return 'bg-slate-100 text-slate-700';
+        case 'FAILED':
+            return 'bg-red-100 text-red-700';
+    }
 }
 
 export default function ProjectPage() {
@@ -169,6 +224,8 @@ export default function ProjectPage() {
     const unresolvedBugs = project.bugs
         .filter(b => b.status === 'OPEN' || b.status === 'IN_PROGRESS')
         .map(b => ({ ...b, screenshots: b.screenshots ?? [] }));
+    const automatedFindings = (project.scans ?? []).flatMap(scan => scan.findings);
+    const latestScan = (project.scans ?? [])[0] ?? null;
 
     const onStatusChange = (bugId: string, status: 'OPEN' | 'IN_PROGRESS' | 'RESOLVED' | 'CLOSED') => {
         setProject(prev => {
@@ -268,6 +325,10 @@ export default function ProjectPage() {
                                     <span className="text-sm text-slate-600">Total reports</span>
                                     <span className="text-sm font-semibold text-slate-900">{project.bugs.length}</span>
                                 </div>
+                                <div className="flex items-center justify-between rounded-xl bg-slate-50 px-4 py-3">
+                                    <span className="text-sm text-slate-600">Automated findings</span>
+                                    <span className="text-sm font-semibold text-slate-900">{automatedFindings.length}</span>
+                                </div>
                             </div>
                         </div>
 
@@ -295,6 +356,111 @@ export default function ProjectPage() {
                     />
 
                 )}
+
+                {/* Automated QA Findings */}
+                <section className="mb-8 bg-white border border-slate-200 rounded-3xl p-6 shadow-sm">
+                    <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4 mb-6">
+                        <div className="flex items-start gap-3">
+                            <div className="mt-0.5 flex size-10 items-center justify-center rounded-xl bg-blue-50 text-blue-600">
+                                <ShieldCheck className="size-5" />
+                            </div>
+                            <div>
+                                <h2 className="text-xl font-semibold text-slate-900">Automated QA Findings</h2>
+                                <p className="text-sm text-slate-500 mt-1">
+                                    Results from the latest automated security and quality scans.
+                                </p>
+                            </div>
+                        </div>
+
+                        {latestScan && (
+                            <div className="flex items-center gap-2">
+                                <span className={`inline-flex items-center rounded-full px-3 py-1 text-xs font-medium ${scanStatusClasses(latestScan.status)}`}>
+                                    {latestScan.status}
+                                </span>
+                                {latestScan.completedAt && (
+                                    <span className="text-xs text-slate-500">
+                                        {new Date(latestScan.completedAt).toLocaleDateString()}
+                                    </span>
+                                )}
+                            </div>
+                        )}
+                    </div>
+
+                    {latestScan?.status === 'FAILED' && latestScan.error && (
+                        <div className="mb-5 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+                            Scan failed: {latestScan.error}
+                        </div>
+                    )}
+
+                    {automatedFindings.length === 0 ? (
+                        <div className="rounded-2xl border border-dashed border-slate-200 bg-slate-50 px-6 py-10 text-center">
+                            <ScanLine className="mx-auto size-8 text-slate-400 mb-3" />
+                            <p className="text-sm font-semibold text-slate-700">No automated findings</p>
+                            <p className="text-xs text-slate-500 mt-1">
+                                {latestScan
+                                    ? `${latestScan.pagesScanned} page${latestScan.pagesScanned === 1 ? '' : 's'} scanned in the latest run.`
+                                    : 'Findings will appear here after the first automated scan completes.'}
+                            </p>
+                        </div>
+                    ) : (
+                        <div className="space-y-3">
+                            {automatedFindings.map((finding) => (
+                                <article
+                                    key={finding.id}
+                                    className="rounded-2xl border border-slate-200 p-5 transition hover:border-blue-200 hover:shadow-sm"
+                                >
+                                    <div className="flex flex-wrap items-start justify-between gap-3">
+                                        <div className="min-w-0">
+                                            <div className="flex flex-wrap items-center gap-2 mb-2">
+                                                <span className={`inline-flex rounded-md px-2 py-1 text-[10px] font-mono font-semibold uppercase ${findingSeverityClasses(finding.severity)}`}>
+                                                    {finding.severity}
+                                                </span>
+                                                <span className="rounded-md bg-slate-100 px-2 py-1 text-[10px] font-mono font-semibold uppercase text-slate-600">
+                                                    {finding.category}
+                                                </span>
+                                                <span className="text-[10px] font-mono uppercase text-slate-400">
+                                                    {finding.confidence} confidence
+                                                </span>
+                                            </div>
+                                            <p className="text-sm font-medium text-slate-800 leading-relaxed">
+                                                {finding.description}
+                                            </p>
+                                        </div>
+
+                                        {finding.statusCode !== null && (
+                                            <span className="shrink-0 rounded-lg bg-slate-100 px-2.5 py-1 text-xs font-mono font-semibold text-slate-600">
+                                                HTTP {finding.statusCode}
+                                            </span>
+                                        )}
+                                    </div>
+
+                                    <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-slate-100 pt-3 text-xs text-slate-500">
+                                        <a
+                                            href={finding.url}
+                                            target="_blank"
+                                            rel="noopener noreferrer"
+                                            className="inline-flex max-w-full items-center gap-1 text-blue-600 hover:text-blue-800 hover:underline"
+                                        >
+                                            <ExternalLink className="size-3.5 shrink-0" />
+                                            <span className="truncate">{finding.url}</span>
+                                        </a>
+                                        {finding.request && (
+                                            <span className="rounded-md bg-slate-50 px-2 py-1 font-mono text-[11px] text-slate-600">
+                                                {finding.request}
+                                            </span>
+                                        )}
+                                    </div>
+
+                                    {finding.error && (
+                                        <p className="mt-3 rounded-lg bg-red-50 px-3 py-2 text-xs text-red-700">
+                                            {finding.error}
+                                        </p>
+                                    )}
+                                </article>
+                            ))}
+                        </div>
+                    )}
+                </section>
 
                 {/* Bugs Section */}
 

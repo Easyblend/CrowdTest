@@ -47,6 +47,14 @@ export async function GET(req: NextRequest, { params }: RouteParams) {
           screenshots: true,
         },
       },
+      scans: {
+        orderBy: { createdAt: 'desc' },
+        include: {
+          findings: {
+            orderBy: { createdAt: 'desc' },
+          },
+        },
+      },
     },
   });
 
