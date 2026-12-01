@@ -61,6 +61,11 @@ interface Scan {
     findings: AutomatedFinding[];
 }
 
+interface GroupedFinding {
+    finding: AutomatedFinding;
+    count: number;
+}
+
 interface User {
     id: string;
     role: 'DEV' | 'TESTER' | 'ADMIN';
@@ -92,6 +97,35 @@ function scanStatusClasses(status: Scan['status']) {
         case 'FAILED':
             return 'bg-red-100 text-red-700';
     }
+}
+
+function groupDuplicateFindings(scans: Scan[]): GroupedFinding[] {
+    return scans.flatMap(scan => {
+        const grouped = new Map<string, GroupedFinding>();
+
+        for (const finding of scan.findings) {
+            const key = JSON.stringify([
+                finding.category,
+                finding.severity,
+                finding.confidence,
+                finding.url,
+                finding.description,
+                finding.request,
+                finding.statusCode,
+                finding.error,
+                finding.stack,
+            ]);
+            const existing = grouped.get(key);
+
+            if (existing) {
+                existing.count += 1;
+            } else {
+                grouped.set(key, { finding, count: 1 });
+            }
+        }
+
+        return [...grouped.values()];
+    });
 }
 
 export default function ProjectPage() {
@@ -224,7 +258,7 @@ export default function ProjectPage() {
     const unresolvedBugs = project.bugs
         .filter(b => b.status === 'OPEN' || b.status === 'IN_PROGRESS')
         .map(b => ({ ...b, screenshots: b.screenshots ?? [] }));
-    const automatedFindings = (project.scans ?? []).flatMap(scan => scan.findings);
+    const automatedFindings = groupDuplicateFindings(project.scans ?? []);
     const latestScan = (project.scans ?? [])[0] ?? null;
 
     const onStatusChange = (bugId: string, status: 'OPEN' | 'IN_PROGRESS' | 'RESOLVED' | 'CLOSED') => {
@@ -404,7 +438,7 @@ export default function ProjectPage() {
                         </div>
                     ) : (
                         <div className="space-y-3">
-                            {automatedFindings.map((finding) => (
+                            {automatedFindings.map(({ finding, count }) => (
                                 <article
                                     key={finding.id}
                                     className="rounded-2xl border border-slate-200 p-5 transition hover:border-blue-200 hover:shadow-sm"
@@ -421,6 +455,11 @@ export default function ProjectPage() {
                                                 <span className="text-[10px] font-mono uppercase text-slate-400">
                                                     {finding.confidence} confidence
                                                 </span>
+                                                {count > 1 && (
+                                                    <span className="rounded-md bg-slate-100 px-2 py-1 text-[10px] font-mono font-semibold text-slate-600">
+                                                        Repeated {count} times
+                                                    </span>
+                                                )}
                                             </div>
                                             <p className="text-sm font-medium text-slate-800 leading-relaxed">
                                                 {finding.description}
