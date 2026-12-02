@@ -111,7 +111,7 @@ export default function BugDetailModal({
             {/* MODAL */}
             <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
 
-                <div className="bg-white rounded-2xl shadow-xl max-w-lg w-full min-h-[45vh] max-h-[90vh] overflow-visible relative flex flex-col">
+                <div className="bg-white rounded-2xl shadow-xl max-w-lg w-full min-h-[45vh] max-h-[90vh] overflow-hidden relative flex flex-col">
 
                     {/* HEADER */}
                     <div className="p-6 pb-0 relative">
@@ -228,24 +228,26 @@ export default function BugDetailModal({
 
                     {/* SCROLLABLE CONTENT */}
                     {/* SCREENSHOTS */}
-                    <div className="pb-6">
+                    <div className="min-h-0 flex-1 overflow-y-auto px-6 pb-6">
 
                         {bug.screenshots?.length > 0 ? (
 
                             <div className="grid grid-cols-2 gap-3">
 
                                 {bug.screenshots.map((screenshot) => (
-
-                                    <img
+                                    <button
                                         key={screenshot.id}
-                                        src={screenshot.url}
-                                        alt="Bug screenshot"
-                                        className="rounded-xl border border-gray-200 cursor-zoom-in hover:opacity-80 hover:scale-[1.02] transition duration-200"
-                                        onClick={() =>
-                                            setZoomedImage(screenshot.url)
-                                        }
-                                    />
-
+                                        type="button"
+                                        className="min-w-0 overflow-hidden rounded-xl border border-gray-200"
+                                        onClick={() => setZoomedImage(screenshot.url)}
+                                        aria-label="Zoom bug screenshot"
+                                    >
+                                        <img
+                                            src={screenshot.url}
+                                            alt="Bug screenshot"
+                                            className="h-64 w-full object-contain transition duration-200 hover:opacity-80"
+                                        />
+                                    </button>
                                 ))}
 
                             </div>
@@ -305,7 +307,7 @@ export default function BugDetailModal({
                     <img
                         src={zoomedImage}
                         alt="Zoomed screenshot"
-                        className="max-h-[90%] max-w-[90%] rounded-lg shadow-lg"
+                        className="h-auto w-auto max-h-[90vh] max-w-[90vw] rounded-lg object-contain shadow-lg"
                     />
 
                 </div>
