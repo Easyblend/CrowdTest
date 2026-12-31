@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { ArrowLeft, ExternalLink, AlertCircle, Trash, ShieldCheck, ScanLine } from 'lucide-react';
+import { ArrowLeft, ExternalLink, AlertCircle, Trash, ShieldCheck, ScanLine, ChevronDown } from 'lucide-react';
 import BugReportModal from '@/component/BugReportModal';
 import BugCard from '@/component/BugCard';
 import { Screenshot } from '@prisma/client';
@@ -64,6 +64,7 @@ interface Scan {
 interface GroupedFinding {
     finding: AutomatedFinding;
     count: number;
+    urls: string[];
 }
 
 interface User {
@@ -108,7 +109,6 @@ function groupDuplicateFindings(scans: Scan[]): GroupedFinding[] {
                 finding.category,
                 finding.severity,
                 finding.confidence,
-                finding.url,
                 finding.description,
                 finding.request,
                 finding.statusCode,
@@ -119,8 +119,11 @@ function groupDuplicateFindings(scans: Scan[]): GroupedFinding[] {
 
             if (existing) {
                 existing.count += 1;
+                if (!existing.urls.includes(finding.url)) {
+                    existing.urls.push(finding.url);
+                }
             } else {
-                grouped.set(key, { finding, count: 1 });
+                grouped.set(key, { finding, count: 1, urls: [finding.url] });
             }
         }
 
@@ -438,7 +441,7 @@ export default function ProjectPage() {
                         </div>
                     ) : (
                         <div className="space-y-3">
-                            {automatedFindings.map(({ finding, count }) => (
+                            {automatedFindings.map(({ finding, count, urls }) => (
                                 <article
                                     key={finding.id}
                                     className="rounded-2xl border border-slate-200 p-5 transition hover:border-blue-200 hover:shadow-sm"
@@ -457,7 +460,7 @@ export default function ProjectPage() {
                                                 </span>
                                                 {count > 1 && (
                                                     <span className="rounded-md bg-slate-100 px-2 py-1 text-[10px] font-mono font-semibold text-slate-600">
-                                                        Repeated {count} times
+                                                        {count} occurrences across {urls.length} URL{urls.length === 1 ? '' : 's'}
                                                     </span>
                                                 )}
                                             </div>
@@ -474,15 +477,45 @@ export default function ProjectPage() {
                                     </div>
 
                                     <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-slate-100 pt-3 text-xs text-slate-500">
-                                        <a
-                                            href={finding.url}
-                                            target="_blank"
-                                            rel="noopener noreferrer"
-                                            className="inline-flex max-w-full items-center gap-1 text-blue-600 hover:text-blue-800 hover:underline"
-                                        >
-                                            <ExternalLink className="size-3.5 shrink-0" />
-                                            <span className="truncate">{finding.url}</span>
-                                        </a>
+                                        {urls.length === 1 ? (
+                                            <a
+                                                href={urls[0]}
+                                                target="_blank"
+                                                rel="noopener noreferrer"
+                                                className="inline-flex max-w-full items-center gap-1 text-blue-600 hover:text-blue-800 hover:underline"
+                                            >
+                                                <ExternalLink className="size-3.5 shrink-0" />
+                                                <span className="truncate">{urls[0]}</span>
+                                            </a>
+                                        ) : (
+                                            <details className="group w-full">
+                                                <summary className="flex cursor-pointer list-none items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-xs font-semibold text-slate-700 transition hover:border-blue-200 hover:bg-blue-50/60 [&::-webkit-details-marker]:hidden">
+                                                    <span className="flex min-w-0 items-center gap-2">
+                                                        <ExternalLink className="size-3.5 shrink-0 text-blue-600" />
+                                                        <span>Show affected URLs</span>
+                                                        <span className="rounded-full bg-white px-2 py-0.5 font-mono text-[10px] text-slate-500 ring-1 ring-slate-200">
+                                                            {urls.length}
+                                                        </span>
+                                                    </span>
+                                                    <ChevronDown className="size-4 shrink-0 text-slate-400 transition-transform group-open:rotate-180" />
+                                                </summary>
+                                                <ul className="mt-2 max-h-48 space-y-1.5 overflow-y-auto rounded-xl border border-slate-100 bg-white p-2">
+                                                    {urls.map(url => (
+                                                        <li key={url} className="flex min-w-0 items-start gap-2 rounded-lg px-2.5 py-2 transition hover:bg-slate-50">
+                                                            <span className="mt-1.5 size-1.5 shrink-0 rounded-full bg-blue-400" />
+                                                            <a
+                                                                href={url}
+                                                                target="_blank"
+                                                                rel="noopener noreferrer"
+                                                                className="min-w-0 break-all text-xs leading-relaxed text-blue-700 hover:text-blue-900 hover:underline"
+                                                            >
+                                                                {url}
+                                                            </a>
+                                                        </li>
+                                                    ))}
+                                                </ul>
+                                            </details>
+                                        )}
                                         {finding.request && (
                                             <span className="rounded-md bg-slate-50 px-2 py-1 font-mono text-[11px] text-slate-600">
                                                 {finding.request}
